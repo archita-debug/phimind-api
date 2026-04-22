@@ -7,6 +7,14 @@ const inventoryRoutes = require('./routes/inventory');
 
 const app = express();
 
+app.get('/debug', (req, res) => {
+  res.json({
+    hasMongoUri: !!process.env.MONGODB_URI,
+    uriStart: process.env.MONGODB_URI?.substring(0, 20) + '...',
+    nodeEnv: process.env.NODE_ENV,
+  });
+});
+
 // ── Middleware ───────────────────────────────────────
 app.use(cors({
   origin: process.env.CLIENT_URL || '*',
