@@ -2,23 +2,32 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
-
 const authRoutes = require('./routes/auth');
 const inventoryRoutes = require('./routes/inventory');
 
 const app = express();
 
-// ── Connect to MongoDB ───────────────────────────────
-connectDB();
-
 // ── Middleware ───────────────────────────────────────
 app.use(cors({
-  origin: process.env.CLIENT_URL || '*', // set your frontend URL in production
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  origin: process.env.CLIENT_URL || '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// ── DB connection middleware ─────────────────────────
+// Connect per-request so Vercel serverless always has a live connection.
+// The cached connection in db.js means this is instant on warm invocations.
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    console.error('DB connection failed:', err.message);
+    return res.status(500).json({ message: 'Database connection failed. Please try again.' });
+  }
+});
 
 // ── Routes ───────────────────────────────────────────
 app.use('/auth', authRoutes);
@@ -40,7 +49,7 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: 'Internal server error.' });
 });
 
-// ── Start server (local dev) ──────────────────────────
+// ── Local dev only ───────────────────────────────────
 if (process.env.NODE_ENV !== 'production') {
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => {
@@ -48,5 +57,5 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
-// ── Export for Vercel serverless ──────────────────────
+// ── Export for Vercel ────────────────────────────────
 module.exports = app;
